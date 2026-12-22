@@ -391,17 +391,19 @@ function drawKart(ctx, camera, width, height, kart, options = {}) {
   ctx.fillRect(widthPx * 0.11, -lengthPx * 0.39, widthPx * 0.16, lengthPx * 0.045);
 
   if (drifting) {
-    const puffSize = clamp(unit * 9, 2, 16);
-    const puffAlpha = player ? 0.58 : 0.38;
+    const puffSize = clamp(unit * 13, 3, 22);
+    const puffAlpha = player ? 0.76 : 0.38;
     ctx.fillStyle = `rgba(224,233,238,${puffAlpha})`;
-    for (let i = 0; i < 3; i += 1) {
-      const spread = widthPx * (0.32 + i * 0.1);
-      const y = lengthPx * (0.28 + i * 0.16);
-      const radius = puffSize * (0.58 + i * 0.18);
-      ctx.beginPath();
-      ctx.arc(-spread, y, radius, 0, TAU);
-      ctx.arc(spread, y + 2 * unit, radius * 0.9, 0, TAU);
-      ctx.fill();
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 3; i += 1) {
+        const spread = widthPx * (0.44 + i * 0.035);
+        const y = lengthPx * (0.37 + i * 0.1);
+        const radius = puffSize * (0.62 + i * 0.18);
+        ctx.beginPath();
+        ctx.arc(side * spread, y, radius, 0, TAU);
+        ctx.arc(side * (spread + radius * 0.32), y + radius * 0.48, radius * 0.78, 0, TAU);
+        ctx.fill();
+      }
     }
   }
   ctx.restore();

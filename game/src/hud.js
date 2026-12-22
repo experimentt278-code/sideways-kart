@@ -9,6 +9,29 @@ function roundedRect(ctx, x, y, width, height, radius, fill) {
   ctx.fill();
 }
 
+function drawHeldItem(ctx, x, y, size, type) {
+  ctx.save();
+  ctx.shadowColor = "#ff2be0";
+  ctx.shadowBlur = 10;
+  roundedRect(ctx, x, y, size, size, 6, "#e92bc2");
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = "#fff16a";
+  ctx.beginPath();
+  if (type === "boost") {
+    ctx.moveTo(x + size * 0.58, y + size * 0.12);
+    ctx.lineTo(x + size * 0.3, y + size * 0.55);
+    ctx.lineTo(x + size * 0.49, y + size * 0.55);
+    ctx.lineTo(x + size * 0.39, y + size * 0.88);
+    ctx.lineTo(x + size * 0.74, y + size * 0.43);
+    ctx.lineTo(x + size * 0.55, y + size * 0.43);
+  } else {
+    ctx.arc(x + size * 0.5, y + size * 0.5, size * 0.28, 0, Math.PI * 2);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
 function text(ctx, value, x, y, size, color = "#fff", weight = 800, align = "left") {
   ctx.fillStyle = color;
   ctx.font = `${weight} ${size}px system-ui, sans-serif`;
@@ -116,7 +139,17 @@ function drawRaceHud(ctx, width, height, scale, world) {
   const itemX = (width - itemWidth) * 0.5;
   roundedRect(ctx, itemX, pad, itemWidth, 40 * scale, 9 * scale, "rgba(8,16,27,0.84)");
   text(ctx, "ITEM", itemX + 10 * scale, pad + 20 * scale, 11 * scale, "#b8c5cd", 900);
-  text(ctx, itemName.toUpperCase(), itemX + itemWidth - 10 * scale, pad + 20 * scale, 13 * scale, "#ff6de1", 900, "right");
+  if (heldItem && itemName.toUpperCase() !== "EMPTY") {
+    drawHeldItem(
+      ctx,
+      itemX + itemWidth - 36 * scale,
+      pad + 5 * scale,
+      30 * scale,
+      heldItem?.type,
+    );
+  } else {
+    text(ctx, "EMPTY", itemX + itemWidth - 10 * scale, pad + 20 * scale, 13 * scale, "#ff6de1", 900, "right");
+  }
 
   drawMinimap(ctx, width, scale, world);
 

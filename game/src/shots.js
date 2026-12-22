@@ -1,6 +1,7 @@
 import { createTrack } from "./track.js";
 import { createKart } from "./kart.js";
 import { createRivals } from "./rivals.js";
+import { createCamera } from "./render.js";
 
 const SHOT_NAMES = ["start", "drift", "boost", "end"];
 const FIXED_DT = 1 / 60;
@@ -68,6 +69,7 @@ function prepareWorld(world, seed) {
     kart,
     player: kart,
     rivals,
+    camera: createCamera(),
     elapsed: 0,
     dt: FIXED_DT,
     number: 7,
@@ -116,6 +118,11 @@ function startShot(world, hooks, seed) {
 
 function driftShot(world, hooks, seed) {
   const { track, state, kart, rivals, variance } = prepareWorld(world, seed);
+  Object.assign(world.camera, {
+    height: 240,
+    followDistance: 350,
+    horizon: 110,
+  });
   const progress = track.totalLength * 0.12 + variance;
   const frame = track.frameAt(progress);
   const turn = Math.atan2(
@@ -126,9 +133,10 @@ function driftShot(world, hooks, seed) {
   kart.sliding = true;
   placeRivals(rivals, track, progress, [-280, -155, -40, 48, 170, 295, 430], 0.9);
   state.phase = "racing";
-  state.lap = 2;
+  state.lap = 1;
   state.position = 4;
   state.boost = 0.8;
+  world.heldItem = { name: "BOOST", type: "boost" };
   state.elapsed = 36.4 + (seedValue(seed) % 300) / 1000;
   state.lapTime = 18.2;
   state.lapStartedAt = state.elapsed - state.lapTime;
@@ -145,6 +153,7 @@ function driftShot(world, hooks, seed) {
   tickShot(world, hooks, inputs);
 
   state.position = 4;
+  state.lap = 1;
   state.boost = 0.8;
   kart.sliding = true;
   world.elapsed = state.elapsed;
