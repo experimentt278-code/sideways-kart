@@ -253,9 +253,7 @@ function drawItemBox(ctx, camera, width, height, item, time) {
   ctx.save();
   ctx.translate(p.x, p.y);
   ctx.rotate(spin);
-  ctx.shadowColor = "#ff2be0";
-  ctx.shadowBlur = clamp(size * 0.58, 4, 28);
-  ctx.fillStyle = "#ff16cb";
+  ctx.fillStyle = "#ed20c6";
   ctx.beginPath();
   ctx.moveTo(-size * 0.5, -size * 0.36);
   ctx.lineTo(-size * 0.22, -size * 0.57);
@@ -263,20 +261,10 @@ function drawItemBox(ctx, camera, width, height, item, time) {
   ctx.lineTo(size * 0.2, -size * 0.12);
   ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = "#d300b0";
-  ctx.beginPath();
-  ctx.moveTo(size * 0.2, -size * 0.12);
-  ctx.lineTo(size * 0.5, -size * 0.36);
-  ctx.lineTo(size * 0.5, size * 0.34);
-  ctx.lineTo(size * 0.2, size * 0.58);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = "#ff4de0";
   ctx.fillRect(-size * 0.5, -size * 0.36, size * 0.7, size * 0.94);
-  ctx.strokeStyle = "#ffb5f2";
+  ctx.strokeStyle = "#ffffff";
   ctx.lineWidth = Math.max(1, size * 0.055);
   ctx.strokeRect(-size * 0.5, -size * 0.36, size * 0.7, size * 0.94);
-  ctx.shadowBlur = 0;
   ctx.fillStyle = "#fff8ff";
   ctx.font = `900 ${Math.max(8, size * 0.65)}px system-ui, sans-serif`;
   ctx.textAlign = "center";
@@ -410,18 +398,18 @@ function drawKart(ctx, camera, width, height, kart, options = {}) {
   }
 
   ctx.strokeStyle = "#252b32";
-  ctx.lineWidth = Math.max(3, unit * 5);
+  ctx.lineWidth = Math.max(2, unit * 2.5);
   ctx.lineCap = "round";
   for (const side of [-1, 1]) {
     ctx.beginPath();
-    ctx.moveTo(side * widthPx * 0.17, lengthPx * 0.3);
-    ctx.lineTo(side * widthPx * 0.17, lengthPx * 0.45);
+    ctx.moveTo(side * widthPx * 0.16, lengthPx * 0.3);
+    ctx.lineTo(side * widthPx * 0.16, lengthPx * 0.43);
     ctx.stroke();
   }
   ctx.fillStyle = "#252b32";
-  ctx.fillRect(-widthPx * 0.43, lengthPx * 0.42, widthPx * 0.86, lengthPx * 0.095);
+  ctx.fillRect(-widthPx * 0.43, lengthPx * 0.42, widthPx * 0.86, lengthPx * 0.045);
   ctx.fillStyle = color;
-  ctx.fillRect(-widthPx * 0.39, lengthPx * 0.435, widthPx * 0.78, lengthPx * 0.055);
+  ctx.fillRect(-widthPx * 0.39, lengthPx * 0.42, widthPx * 0.78, lengthPx * 0.018);
 
   ctx.fillStyle = "#fff1c4";
   ctx.fillRect(-widthPx * 0.16, -lengthPx * 0.39, widthPx * 0.12, lengthPx * 0.045);
