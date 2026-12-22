@@ -1,18 +1,16 @@
-// SIDEWAYS - the keyboard.
-//
-// Arrows or WASD to drive, Shift to hold a slide, Space to spend the boost. The input object is a
-// plain record of what is held down this frame, which is all kart.js needs.
+// Keyboard bindings for the racer.
 
-const LEFT = ['ArrowLeft', 'KeyA'];
-const RIGHT = ['ArrowRight', 'KeyD'];
-const THROTTLE = ['ArrowUp', 'KeyW'];
-const BRAKE = ['ArrowDown', 'KeyS'];
-const DRIFT = ['ShiftLeft', 'ShiftRight'];
-const BOOST = ['Space'];
+const leftKeys = ['ArrowLeft', 'KeyA'];
+const rightKeys = ['ArrowRight', 'KeyD'];
+const forwardKeys = ['ArrowUp', 'KeyW'];
+const reverseKeys = ['ArrowDown', 'KeyS'];
+const slideKeys = ['ShiftLeft', 'ShiftRight'];
+const boostKeys = ['Space'];
+const browsingKeys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'];
 
 export function createInput(target) {
-  const held = new Set();
-  const input = {
+  const keysDown = new Set();
+  const state = {
     left: false,
     right: false,
     throttle: false,
@@ -23,39 +21,44 @@ export function createInput(target) {
     pressed: new Set(),
   };
 
-  const down = (event) => {
+  target.addEventListener('keydown', (event) => {
     if (event.repeat) return;
-    held.add(event.code);
-    input.pressed.add(event.code);
-    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(event.code)) event.preventDefault();
-  };
-  const up = (event) => {
-    held.delete(event.code);
-  };
 
-  target.addEventListener('keydown', down);
-  target.addEventListener('keyup', up);
-  target.addEventListener('blur', () => held.clear());
+    keysDown.add(event.code);
+    state.pressed.add(event.code);
+
+    if (browsingKeys.includes(event.code)) {
+      event.preventDefault();
+    }
+  });
+
+  target.addEventListener('keyup', (event) => {
+    keysDown.delete(event.code);
+  });
+
+  target.addEventListener('blur', () => {
+    keysDown.clear();
+  });
 
   return {
-    input,
+    input: state,
     sample() {
-      input.left = LEFT.some((k) => held.has(k));
-      input.right = RIGHT.some((k) => held.has(k));
-      input.throttle = THROTTLE.some((k) => held.has(k));
-      input.brake = BRAKE.some((k) => held.has(k));
-      input.drift = DRIFT.some((k) => held.has(k));
-      input.boostHeld = BOOST.some((k) => held.has(k));
-      input.anyPressed = input.pressed.size > 0;
-      return input;
+      state.left = leftKeys.some((code) => keysDown.has(code));
+      state.right = rightKeys.some((code) => keysDown.has(code));
+      state.throttle = forwardKeys.some((code) => keysDown.has(code));
+      state.brake = reverseKeys.some((code) => keysDown.has(code));
+      state.drift = slideKeys.some((code) => keysDown.has(code));
+      state.boostHeld = boostKeys.some((code) => keysDown.has(code));
+      state.anyPressed = state.pressed.size > 0;
+      return state;
     },
     endFrame() {
-      input.pressed.clear();
+      state.pressed.clear();
     },
   };
 }
 
-/** A fixed input, for the deterministic screenshot frames. */
+// Fixed controls used while rendering deterministic screenshot sequences.
 export function scriptedInput(overrides) {
   return {
     left: false,
