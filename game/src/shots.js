@@ -1,6 +1,6 @@
-const { createTrack } = require("./track.js");
-const { createKart } = require("./kart.js");
-const { createRivals } = require("./rivals.js");
+import { createTrack } from "./track.js";
+import { createKart } from "./kart.js";
+import { createRivals } from "./rivals.js";
 
 const SHOT_NAMES = ["start", "drift", "boost", "end"];
 const FIXED_DT = 1 / 60;
@@ -227,5 +227,4 @@ function applyShot(world, name, seed, hooks) {
   }
 }
 
-exports.shotNames = shotNames;
-exports.applyShot = applyShot;
+export { shotNames, applyShot };

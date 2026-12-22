@@ -1,4 +1,4 @@
-const { KART } = require("./config");
+import { KART } from "./config.js";
 
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
@@ -106,4 +106,4 @@ function raceDistance(kart, track) {
   return modulo(projection.progress - (track.startProgress || 0), track.totalLength);
 }
 
-module.exports = { createKart, updateKart, raceDistance };
+export { createKart, updateKart, raceDistance };

@@ -1,4 +1,4 @@
-import { PALETTE, RACE, TRACK } from "./config.js";
+import { RACE, TRACK } from "./config.js";
 import { createTrack } from "./track.js";
 import { createKart, updateKart, raceDistance } from "./kart.js";
 import { createRivals, updateRivals } from "./rivals.js";
@@ -64,11 +64,6 @@ const inputControl = createInput(window);
 let previousDistance = raceDistance(kart, track);
 let accumulator = 0;
 let lastTime = 0;
-let shotMode = false;
-
-function modulo(value, divisor) {
-  return ((value % divisor) + divisor) % divisor;
-}
 
 function spawnSmoke(kart, track, particles) {
   if (!kart.sliding) return;
@@ -230,7 +225,6 @@ window.addEventListener("keydown", (event) => {
 const params = new URLSearchParams(window.location.search);
 const shotName = params.get("shot");
 if (shotName) {
-  shotMode = true;
   applyShot(world, shotName, params.get("seed") || "0", {
     tick: (shotWorld, input, dt) => tick.call(null, input, dt),
     draw,

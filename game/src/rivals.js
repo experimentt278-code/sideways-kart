@@ -84,4 +84,4 @@ function updateRivals(rivals, track, dt, playerDistance, elapsed) {
   return ahead + 1;
 }
 
-module.exports = { createRivals, updateRivals, rivalDistance };
+export { createRivals, updateRivals, rivalDistance };

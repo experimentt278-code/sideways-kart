@@ -1,4 +1,4 @@
-const { TRACK } = require("./config");
+import { TRACK } from "./config.js";
 
 const SAMPLES_PER_SEGMENT = 72;
 
@@ -200,4 +200,4 @@ function createTrack() {
   };
 }
 
-module.exports = { createTrack };
+export { createTrack };

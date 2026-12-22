@@ -99,4 +99,4 @@ function scriptedInput(overrides = []) {
   return { input, sample, endFrame };
 }
 
-module.exports = { createInput, scriptedInput };
+export { createInput, scriptedInput };

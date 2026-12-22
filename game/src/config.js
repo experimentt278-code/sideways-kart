@@ -9,7 +9,7 @@ const PALETTE = {
   itemBox: "#ff19c8",
 };
 
-const KART = {
+const TUNING = {
   topSpeed: 360,
   boostSpeed: 520,
   acceleration: 220,
@@ -63,4 +63,6 @@ const TRACK = {
   ],
 };
 
-module.exports = { PALETTE, KART, RACE, TRACK };
+const KART = TUNING;
+
+export { PALETTE, TUNING, KART, RACE, TRACK };
