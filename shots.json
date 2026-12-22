@@ -1,5 +1,6 @@
 [
-  { "name": "1-start.jpg", "query": "?shot=start&seed=1" },
-  { "name": "2-play.jpg", "query": "?shot=play&seed=1" },
-  { "name": "3-end.jpg", "query": "?shot=end&seed=1" }
+  { "name": "1-cover.jpg", "query": "?shot=drift&seed=1" },
+  { "name": "2-start.jpg", "query": "?shot=start&seed=1" },
+  { "name": "3-boost.jpg", "query": "?shot=boost&seed=1" },
+  { "name": "4-finish.jpg", "query": "?shot=end&seed=1" }
 ]

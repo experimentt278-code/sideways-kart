@@ -1,79 +1,100 @@
-// The screenshot scenes behind ?shot=start|play|end. Each one plays the real rules forward from a
-// fresh world for a fixed number of steps, steered by a simple autopilot (look ahead each way the
-// paddle could move, keep clear of blocks, chase the lowest coin when that is safe), so the frame
-// is what a short game really looks like and the same seed always gives the same frame.
-import { FIELD, PLAYER, STEP } from './config.js';
-import { EVENT_OVER, KIND_BLOCK } from './world.js';
-import { SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
+// SIDEWAYS - the four screenshot frames.
+//
+// A screenshot is the game playing itself for a fixed number of steps with a fixed script, so the
+// same build always produces the same frame. shots.json in the repository root names them and the
+// query each one asks for; the capture step opens game/index.html?shot=<name>&seed=1 and saves the
+// canvas.
 
-const START_SECONDS = 5;
-const PLAY_SECONDS = 26;
-const END_LIMIT_SECONDS = 600;
-/**
- * How far ahead, in seconds, the autopilot checks each way it could move: the play scene's pilot
- * looks well ahead and keeps all its lives; the end scene's looks only a moment ahead, so it is
- * caught out once the blocks speed up, as a hurried player is.
- */
-const HORIZON_PLAY = 0.7;
-const HORIZON_END = 0.25;
-const SAMPLE = 1 / 30;
-const DIRECTIONS = [0, -1, 1];
-/** Extra room, each side, it keeps between the paddle and a block. */
-const MARGIN = 10;
+import { RACE } from './config.js';
+import { scriptedInput } from './input.js';
+import { startRace, say } from './state.js';
 
-/** Seconds until moving in `direction` (-1, 0, 1) runs the paddle into a block; Infinity when it never does. */
-function timeToHit(state, direction, horizon) {
-  const player = state.player;
-  for (let t = SAMPLE; t <= horizon; t += SAMPLE) {
-    const x = Math.min(FIELD.width - player.width, Math.max(0, player.x + direction * PLAYER.speed * t));
-    for (let index = 0; index < state.items.length; index += 1) {
-      const item = state.items[index];
-      if (!item.active || item.kind !== KIND_BLOCK) continue;
-      const y = item.y + item.speed * t;
-      if (y + item.height > player.y && y < player.y + player.height && item.x < x + player.width + MARGIN && item.x + item.width > x - MARGIN) return t;
-    }
-  }
-  return Infinity;
+const SHOTS = ['start', 'drift', 'boost', 'end'];
+
+export function shotNames() {
+  return SHOTS.slice();
 }
 
-/** Of the safe ways to move, the one toward the lowest coin (or the centre); else the one that is hit last. */
-function autopilot(state, horizon) {
-  const player = state.player;
-  let coin = null;
-  for (let index = 0; index < state.items.length; index += 1) {
-    const item = state.items[index];
-    if (item.active && item.kind !== KIND_BLOCK && (coin === null || item.y > coin.y)) coin = item;
+export function applyShot(world, name, seed, hooks) {
+  const { tick, draw } = hooks;
+  const { state, kart, track, rivals } = world;
+
+  if (name === 'start') {
+    // the grid: our kart on the line, the field staggered behind and beside it
+    state.phase = 'countdown';
+    state.countdown = 2.4;
+    say(state, 'Ready', 2);
+    placeGrid(world);
+    run(world, tick, scriptedInput({ throttle: false }), 12);
+    return;
   }
-  const target = coin === null ? FIELD.width / 2 : coin.x + coin.width / 2;
-  const centre = player.x + player.width / 2;
-  const wanted = target > centre + 8 ? 1 : target < centre - 8 ? -1 : 0;
-  let best = wanted;
-  let bestTime = timeToHit(state, wanted, horizon);
-  for (let index = 0; index < DIRECTIONS.length && bestTime !== Infinity; index += 1) {
-    const time = timeToHit(state, DIRECTIONS[index], horizon);
-    if (time > bestTime) {
-      bestTime = time;
-      best = DIRECTIONS[index];
-    }
+
+  if (name === 'drift') {
+    // the cover: hard into a corner, sliding, the bar at four fifths
+    startRace(state);
+    state.phase = 'racing';
+    kart.boost = 0.8;
+    kart.lap = 1;
+    state.position = 4;
+    run(world, tick, scriptedInput({ throttle: true }), 30);
+    run(world, tick, scriptedInput({ throttle: true, right: true, drift: true }), 54);
+    say(state, '', 0);
+    return;
   }
-  return best;
+
+  if (name === 'boost') {
+    // spending the bar on the exit, alongside a rival
+    startRace(state);
+    state.phase = 'racing';
+    kart.boost = 1;
+    state.position = 3;
+    run(world, tick, scriptedInput({ throttle: true }), 40);
+    run(world, tick, scriptedInput({ throttle: true, right: true, drift: true }), 30);
+    run(world, tick, scriptedInput({ throttle: true, boostHeld: true }), 18);
+    say(state, '', 0);
+    return;
+  }
+
+  if (name === 'end') {
+    // the finish screen with a placing and the lap times
+    startRace(state);
+    state.phase = 'finished';
+    state.position = 2;
+    state.placing = 2;
+    state.fieldSize = RACE.fieldSize;
+    state.elapsed = 148.62;
+    state.finishTime = 148.62;
+    state.bestLap = 47.31;
+    state.lapTimes = [50.12, 47.31, 51.19];
+    state.lap = RACE.laps;
+    state.message = '';
+    run(world, tick, scriptedInput({ throttle: false }), 2);
+    return;
+  }
 }
 
-/**
- * Set `world` to the named scene (start, play or end; any other name is start) and return the
- * screen to draw over it and the best score to show.
- */
-export function stageShot(name, world) {
-  world.reset();
-  if (name !== 'play' && name !== 'end') {
-    for (let index = 0; index < START_SECONDS / STEP; index += 1) world.step(STEP, 0, true);
-    return { screen: SCREEN_TITLE, best: 0 };
-  }
-  const limit = name === 'end' ? END_LIMIT_SECONDS : PLAY_SECONDS;
-  const horizon = name === 'end' ? HORIZON_END : HORIZON_PLAY;
-  for (let index = 0; index < limit / STEP; index += 1) {
-    if (world.step(STEP, autopilot(world.state, horizon), false) & EVENT_OVER) break;
-  }
-  const over = world.state.lives === 0;
-  return { screen: over ? SCREEN_OVER : SCREEN_PLAY, best: world.state.score };
+function placeGrid(world) {
+  const { kart, track, rivals } = world;
+  const line = track.startProgress;
+  const slot = track.toWorld(line + 24, 0.28);
+  kart.x = slot.x;
+  kart.y = slot.y;
+  kart.heading = Math.atan2(slot.frame.ty, slot.frame.tx);
+  kart.progress = line + 24;
+  kart.lastProgress = line + 24;
+
+  rivals.forEach((r, i) => {
+    const row = Math.floor(i / 2) + 1;
+    const side = i % 2 === 0 ? -0.4 : 0.4;
+    const p = line - row * 64 - (i % 2) * 16;
+    const w = track.toWorld(p, side);
+    r.x = w.x;
+    r.y = w.y;
+    r.heading = Math.atan2(w.frame.ty, w.frame.tx);
+    r.progress = ((p % track.totalLength) + track.totalLength) % track.totalLength;
+  });
+}
+
+function run(world, tick, input, steps) {
+  for (let i = 0; i < steps; i++) tick(world, input, 1 / 60);
 }

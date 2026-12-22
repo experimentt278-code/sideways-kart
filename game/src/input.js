@@ -1,53 +1,71 @@
-// Keyboard and pointer input. Held keys give a steering direction; one-shot presses (start or
-// restart, pause) are queued as bit flags and taken once by the loop, so a press between two
-// frames is never lost and never counted twice.
+// SIDEWAYS - the keyboard.
+//
+// Arrows or WASD to drive, Shift to hold a slide, Space to spend the boost. The input object is a
+// plain record of what is held down this frame, which is all kart.js needs.
 
-export const ACTION_CONFIRM = 1;
-export const ACTION_PAUSE = 2;
-
-const LEFT = new Set(['ArrowLeft', 'KeyA']);
-const RIGHT = new Set(['ArrowRight', 'KeyD']);
-const CONFIRM = new Set(['Space', 'Enter']);
-const PAUSE = new Set(['KeyP', 'Escape']);
+const LEFT = ['ArrowLeft', 'KeyA'];
+const RIGHT = ['ArrowRight', 'KeyD'];
+const THROTTLE = ['ArrowUp', 'KeyW'];
+const BRAKE = ['ArrowDown', 'KeyS'];
+const DRIFT = ['ShiftLeft', 'ShiftRight'];
+const BOOST = ['Space'];
 
 export function createInput(target) {
-  let left = false;
-  let right = false;
-  let actions = 0;
+  const held = new Set();
+  const input = {
+    left: false,
+    right: false,
+    throttle: false,
+    brake: false,
+    drift: false,
+    boostHeld: false,
+    anyPressed: false,
+    pressed: new Set(),
+  };
 
-  window.addEventListener('keydown', (event) => {
-    if (LEFT.has(event.code)) left = true;
-    else if (RIGHT.has(event.code)) right = true;
-    else if (CONFIRM.has(event.code)) {
-      if (!event.repeat) actions |= ACTION_CONFIRM;
-    } else if (PAUSE.has(event.code)) {
-      if (!event.repeat) actions |= ACTION_PAUSE;
-    } else return;
-    event.preventDefault();
-  });
-  window.addEventListener('keyup', (event) => {
-    if (LEFT.has(event.code)) left = false;
-    else if (RIGHT.has(event.code)) right = false;
-  });
-  // A key released while the tab is hidden never sends keyup: let go of everything on blur.
-  window.addEventListener('blur', () => {
-    left = false;
-    right = false;
-  });
-  target.addEventListener('pointerdown', () => {
-    actions |= ACTION_CONFIRM;
-  });
+  const down = (event) => {
+    if (event.repeat) return;
+    held.add(event.code);
+    input.pressed.add(event.code);
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(event.code)) event.preventDefault();
+  };
+  const up = (event) => {
+    held.delete(event.code);
+  };
+
+  target.addEventListener('keydown', down);
+  target.addEventListener('keyup', up);
+  target.addEventListener('blur', () => held.clear());
 
   return {
-    /** -1 for left, 1 for right, 0 for neither or both. */
-    direction() {
-      return (right ? 1 : 0) - (left ? 1 : 0);
+    input,
+    sample() {
+      input.left = LEFT.some((k) => held.has(k));
+      input.right = RIGHT.some((k) => held.has(k));
+      input.throttle = THROTTLE.some((k) => held.has(k));
+      input.brake = BRAKE.some((k) => held.has(k));
+      input.drift = DRIFT.some((k) => held.has(k));
+      input.boostHeld = BOOST.some((k) => held.has(k));
+      input.anyPressed = input.pressed.size > 0;
+      return input;
     },
-    /** The one-shot presses since the last call, as ACTION_* flags. */
-    takeActions() {
-      const taken = actions;
-      actions = 0;
-      return taken;
+    endFrame() {
+      input.pressed.clear();
     },
+  };
+}
+
+/** A fixed input, for the deterministic screenshot frames. */
+export function scriptedInput(overrides) {
+  return {
+    left: false,
+    right: false,
+    throttle: true,
+    brake: false,
+    drift: false,
+    boostHeld: false,
+    anyPressed: false,
+    pressed: new Set(),
+    ...overrides,
   };
 }
