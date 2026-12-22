@@ -115,24 +115,25 @@ function tick(w, input, dt) {
 function spawnSmoke(w, dt) {
   const { kart, particles } = w;
   if (!kart.drifting) return;
-  const rate = 26 * Math.min(1, kart.slip / 180);
+  const rate = 22 * Math.min(1, kart.slip / 200);
   const count = Math.random() < rate * dt ? 1 : 0;
   const sin = Math.sin(kart.heading);
   const cos = Math.cos(kart.heading);
   for (let i = 0; i < Math.max(count, 1); i++) {
     for (const side of [-1, 1]) {
       if (Math.random() > 0.55) continue;
-      const back = 16;
-      const out = side * 15;
+      const back = 14;
+      const out = side * 17;
+      // each puff leaves its own tyre and spreads outward, so the two arcs read as two arcs
       particles.push({
         x: kart.x - cos * back - sin * out,
         y: kart.y - sin * back + cos * out,
-        vx: -cos * 20 + (Math.random() - 0.5) * 40,
-        vy: -sin * 20 + (Math.random() - 0.5) * 40,
-        radius: 8 + Math.random() * 6,
-        life: 0.9,
-        maxLife: 0.9,
-        grow: 26,
+        vx: -cos * 26 + sin * side * 34 + (Math.random() - 0.5) * 18,
+        vy: -sin * 26 - cos * side * 34 + (Math.random() - 0.5) * 18,
+        radius: 7 + Math.random() * 5,
+        life: 0.75,
+        maxLife: 0.75,
+        grow: 34,
       });
     }
   }

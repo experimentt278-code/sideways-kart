@@ -52,37 +52,52 @@ export function updateKart(kart, input, track, dt, state) {
 
   // Grip: high when slow, low when fast, and lowest when the driver is holding a slide.
   const gripBase = TUNING.gripLow + (TUNING.gripHigh - TUNING.gripLow) * (1 - speedFactor);
-  const wantsSlide = input.drift && Math.abs(vLong) > TUNING.topSpeed * 0.45;
+  const wantsSlide = input.drift && Math.abs(vLong) > TUNING.topSpeed * 0.35;
   const grip = wantsSlide ? TUNING.driftGrip : gripBase;
   vLat *= Math.exp(-grip * dt);
 
-  // Steering turns the nose; at speed a slide turns it further than the velocity follows.
-  const steerRate = 2.4 * (0.35 + 0.65 * Math.min(1, Math.abs(vLong) / (TUNING.topSpeed * 0.6)));
+  // Steering turns the nose. The velocity is not turned with it: it keeps its direction in the
+  // world, and the gap between the nose and the direction of travel is the slide.
+  const steerRate = 2.0 * (0.35 + 0.65 * Math.min(1, Math.abs(vLong) / (TUNING.topSpeed * 0.6)));
   const steerInput = input.left ? -1 : input.right ? 1 : 0;
   kart.steer = steerInput;
   const turn = steerInput * steerRate * (wantsSlide ? TUNING.driftSteer : 1) * Math.sign(vLong || 1) * dt;
-  kart.heading += turn;
-  // The nose turning away from the travel is what puts speed into the sideways part.
-  vLat += vLong * Math.sin(turn) * (wantsSlide ? 1.35 : 0.55);
 
-  // Back to world velocity.
-  const sin2 = Math.sin(kart.heading);
-  const cos2 = Math.cos(kart.heading);
-  kart.vx = vLong * cos2 - vLat * sin2;
-  kart.vy = vLong * sin2 + vLat * cos2;
+  // Back to world velocity in the frame the kart is still pointing in, then turn the nose.
+  kart.vx = vLong * cos - vLat * sin;
+  kart.vy = vLong * sin + vLat * cos;
+  kart.heading += turn;
+
+  // Boost: a straight shove along the nose.
+  if (input.boostHeld && kart.boost > 0) {
+    kart.boost = Math.max(0, kart.boost - TUNING.boostSpendPerSecond * dt);
+    kart.vx += Math.cos(kart.heading) * TUNING.accel * 1.7 * dt;
+    kart.vy += Math.sin(kart.heading) * TUNING.accel * 1.7 * dt;
+    kart.boosting = true;
+  } else {
+    kart.boosting = false;
+  }
+
+  // A hard ceiling, so neither a long slide nor the boost can run the speed away.
+  const ceiling = input.boostHeld && kart.boost > 0 ? TUNING.boostSpeed : TUNING.topSpeed;
+  const speedNow = Math.hypot(kart.vx, kart.vy);
+  if (speedNow > ceiling) {
+    kart.vx *= ceiling / speedNow;
+    kart.vy *= ceiling / speedNow;
+  }
+
   kart.x += kart.vx * dt;
   kart.y += kart.vy * dt;
 
   kart.speed = Math.hypot(kart.vx, kart.vy);
-  kart.slip = Math.abs(vLat);
+  const sinN = Math.sin(kart.heading);
+  const cosN = Math.cos(kart.heading);
+  kart.slip = Math.abs(-kart.vx * sinN + kart.vy * cosN);
   kart.drifting = wantsSlide && kart.slip > TUNING.topSpeed * 0.12;
 
-  // Boost: a held slide with the throttle charges the bar, space spends it.
-  if (kart.drifting && input.throttle) kart.boost = Math.min(1, kart.boost + TUNING.boostChargePerSecond * dt * (0.6 + 0.8 * Math.min(1, kart.slip / 220)));
-  if (input.boostHeld && kart.boost > 0) {
-    kart.boost = Math.max(0, kart.boost - TUNING.boostSpendPerSecond * dt);
-    kart.vx += cos2 * TUNING.accel * 1.9 * dt;
-    kart.vy += sin2 * TUNING.accel * 1.9 * dt;
+  // The held slide charges the bar.
+  if (kart.drifting && input.throttle) {
+    kart.boost = Math.min(1, kart.boost + TUNING.boostChargePerSecond * dt * (0.6 + 0.8 * Math.min(1, kart.slip / 220)));
   }
 
   // Lap progress: the nearest point on the line, with the start line as the wrap.

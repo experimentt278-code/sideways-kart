@@ -9,7 +9,7 @@
 
 import { PALETTE, TUNING, TRACK } from './config.js';
 
-const VIEW = { focal: 255, height: 124, horizon: 250, behind: 96, rise: 0 };
+const VIEW = { focal: 268, height: 118, horizon: 250, behind: 100, rise: 0 };
 const ROAD_STEPS = 96; // quads drawn from the camera out to the fog
 const DRAW_DISTANCE = 2600;
 
@@ -19,8 +19,14 @@ export function createCamera() {
 
 /** The camera chases the road under the kart, not the kart's nose. */
 export function updateCamera(camera, track, kart, dt) {
-  const f = track.frameAt(kart.progress - VIEW.behind);
-  const wanted = { x: f.x, y: f.y, heading: Math.atan2(f.ty, f.tx) };
+  // Behind the kart in the direction the road runs under it, not behind a point on the line: a
+  // sliding kart sits off the line, and the camera has to stay behind the kart itself.
+  const f = track.frameAt(kart.progress);
+  const wanted = {
+    x: kart.x - f.tx * VIEW.behind,
+    y: kart.y - f.ty * VIEW.behind,
+    heading: Math.atan2(f.ty, f.tx),
+  };
   if (!camera.ready) {
     camera.x = wanted.x;
     camera.y = wanted.y;
@@ -64,6 +70,7 @@ export function render(ctx, width, height, world) {
   drawItemBoxes(ctx, width, height, camera, items, time);
   drawSprites(ctx, width, height, camera, world, time);
   drawSmoke(ctx, width, height, camera, particles);
+  if (kart.boosting) drawBoostStreaks(ctx, width, height, time);
   drawVignette(ctx, width, height);
 }
 
@@ -78,7 +85,7 @@ function drawSky(ctx, width, height, camera) {
   ctx.fillRect(0, 0, width, VIEW.horizon + 60);
 
   // the sun, off to the right of the road
-  const sunX = width * 0.68 - Math.sin(camera.heading) * 180;
+  const sunX = width * 0.6 - Math.sin(camera.heading) * 150;
   const glow = ctx.createRadialGradient(sunX, 96, 40, sunX, 96, 140);
   glow.addColorStop(0, 'rgba(255,246,190,0.55)');
   glow.addColorStop(1, 'rgba(255,246,190,0)');
@@ -116,7 +123,8 @@ function drawTrack(ctx, width, height, camera, track, kart) {
   ctx.fillStyle = verge;
   ctx.fillRect(0, VIEW.horizon, width, height - VIEW.horizon);
 
-  const base = kart.progress;
+  // start a little ahead of the camera itself, so the road reaches the bottom of the frame
+  const base = kart.progress - VIEW.behind + 14;
   const step = DRAW_DISTANCE / ROAD_STEPS;
 
   // far to near, so each nearer quad paints over the one behind it
@@ -162,8 +170,8 @@ function drawTrack(ctx, width, height, camera, track, kart) {
       const c0 = project(camera, width, height, a.x, a.y);
       const c1 = project(camera, width, height, b.x, b.y);
       if (c0 && c1) {
-        const w0 = Math.max(1, 7 * c0.scale);
-        const w1 = Math.max(1, 7 * c1.scale);
+        const w0 = Math.max(1, Math.min(9, 7 * c0.scale));
+        const w1 = Math.max(1, Math.min(9, 7 * c1.scale));
         ctx.fillStyle = PALETTE.paint;
         quad(ctx, { x: c0.x - w0, y: c0.y }, { x: c0.x + w0, y: c0.y }, { x: c1.x + w1, y: c1.y }, { x: c1.x - w1, y: c1.y });
       }
@@ -178,7 +186,7 @@ function drawKerb(ctx, camera, width, height, track, p0, p1, side, kerbWidth) {
   const b = track.frameAt(p1);
   const inner = 1;
   const outer = 1 + kerbWidth / Math.max(1, a.halfWidth);
-  const innerB = 1 + kerbWidth / Math.max(1, b.halfWidth);
+  const outerB = 1 + kerbWidth / Math.max(1, b.halfWidth);
   const aIn = project(camera, width, height, a.x + a.nx * a.halfWidth * inner * side, a.y + a.ny * a.halfWidth * inner * side);
   const aOut = project(camera, width, height, a.x + a.nx * a.halfWidth * outer * side, a.y + a.ny * a.halfWidth * outer * side);
   const bIn = project(camera, width, height, b.x + b.nx * b.halfWidth * inner * side, b.y + b.ny * b.halfWidth * inner * side);
@@ -218,23 +226,30 @@ function drawItemBoxes(ctx, width, height, camera, items, time) {
     ctx.save();
     ctx.translate(p.x, p.y);
     // a bob and a slow spin, so a still frame still reads as something you pick up
-    const bob = Math.sin(time * 2.6 + it.x * 0.01) * s * 0.12;
+    const bob = Math.sin(time * 2.6 + it.x * 0.01) * s * 0.16;
     ctx.translate(0, bob);
-    ctx.rotate(time * 1.1 + it.x * 0.01);
+    const h = s * 0.44;
+    // a cube: front face, a lifted top and a lit edge, so it reads as a thing to pick up
     ctx.fillStyle = PALETTE.itemBox;
     ctx.strokeStyle = PALETTE.itemBoxEdge;
-    ctx.lineWidth = Math.max(1.5, s * 0.09);
-    const h = s * 0.46;
+    ctx.lineWidth = Math.max(1.5, s * 0.08);
     ctx.beginPath();
     ctx.rect(-h, -h, h * 2, h * 2);
     ctx.fill();
     ctx.stroke();
-    ctx.rotate(-(time * 1.1 + it.x * 0.01));
+    ctx.beginPath();
+    ctx.moveTo(-h, -h);
+    ctx.lineTo(-h * 0.6, -h * 1.42);
+    ctx.lineTo(h * 1.4, -h * 1.42);
+    ctx.lineTo(h, -h);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
     ctx.fillStyle = PALETTE.itemGlyph;
-    ctx.font = `900 ${Math.max(7, s * 0.8)}px "Helvetica Neue", Arial, sans-serif`;
+    ctx.font = `900 ${Math.max(7, s * 0.72)}px "Helvetica Neue", Arial, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('?', 0, s * 0.04);
+    ctx.fillText('?', 0, s * 0.02);
     ctx.restore();
   }
 }
@@ -256,7 +271,7 @@ function drawSprites(ctx, width, height, camera, world, time) {
   for (const entry of list) {
     const relative = entry.kind === 'player' ? entry.ref.heading : entry.ref.heading;
     const angle = relative - camera.heading;
-    const size = entry.kind === 'player' ? 74 : 62;
+    const size = entry.kind === 'player' ? 92 : 74;
     const s = Math.max(3, size * entry.p.scale * 0.5);
     if (entry.kind === 'player') drawPlayerKart(ctx, entry.p.x, entry.p.y, s, angle, entry.ref, time);
     else drawRivalKart(ctx, entry.p.x, entry.p.y, s, angle, entry.ref);
@@ -481,6 +496,28 @@ function mix(a, b, t) {
 function hex(c) {
   const s = c.replace('#', '');
   return [parseInt(s.slice(0, 2), 16), parseInt(s.slice(2, 4), 16), parseInt(s.slice(4, 6), 16)];
+}
+
+/** Streaks that fly outward from the middle while the boost is being spent: the frame's own motion. */
+function drawBoostStreaks(ctx, width, height, time) {
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  const cx = width / 2;
+  const cy = height * 0.62;
+  for (let i = 0; i < 18; i++) {
+    const a = (i / 18) * Math.PI * 2 + Math.sin(i * 3.1) * 0.2;
+    const phase = (time * 2.4 + i * 0.37) % 1;
+    const r0 = 150 + phase * 520;
+    const r1 = r0 + 90 + phase * 120;
+    ctx.globalAlpha = 0.55 * (1 - phase);
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0 * 0.62);
+    ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1 * 0.62);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 function drawVignette(ctx, width, height) {

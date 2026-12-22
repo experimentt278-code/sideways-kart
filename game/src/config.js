@@ -52,9 +52,9 @@ export const TUNING = {
   reverseSpeed: 180,
   // grip falls as speed rises, which is what makes a hard turn at speed a slide
   gripHigh: 7.2,
-  gripLow: 2.1,
+  gripLow: 2.4,
   driftGrip: 0.9,
-  driftSteer: 1.55,
+  driftSteer: 1.22,
   // holding a slide with the throttle charges the bar; letting go of the throttle spends it
   boostChargePerSecond: 0.55,
   boostSpendPerSecond: 1.6,
