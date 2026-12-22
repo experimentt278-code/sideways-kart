@@ -1,40 +1,37 @@
-// SIDEWAYS - the HUD.
-//
-// The judge sees one shrunk contact sheet, so the HUD carries most of the "this is a kart racer"
-// read: lap and place top left, the held item top centre, the minimap top right, the speedo bottom
-// right and the boost bar bottom left. Everything here is sized to stay legible at 768 wide.
+// Race display for SIDEWAYS.
 
-import { PALETTE, RACE, TUNING } from './config.js';
+import { PALETTE, TUNING } from './config.js';
 
-const PANEL = PALETTE.hudPanel;
-const EDGE = PALETTE.hudEdge;
+const panelFill = PALETTE.hudPanel;
+const panelOutline = PALETTE.hudEdge;
 
 export function renderHud(ctx, width, height, world) {
   const { state, kart, track, rivals, camera } = world;
 
-  panel(ctx, 24, 20, 214, 96, 16);
-  label(ctx, 'LAP', 44, 56);
-  big(ctx, `${state.lap}`, 108, 62, 36, PALETTE.hudValue);
-  small(ctx, `/${state.laps}`, 132, 60);
-  label(ctx, 'POS', 44, 100);
-  big(ctx, `${state.position}`, 108, 106, 36, PALETTE.hudWarn);
-  small(ctx, `/${state.fieldSize}`, 132, 104);
+  drawPanel(ctx, 24, 20, 214, 96, 16);
+  drawLabel(ctx, 'LAP', 44, 56);
+  drawNumber(ctx, state.lap, 108, 62, 36, PALETTE.hudValue);
+  drawSmall(ctx, `/${state.laps}`, 132, 60);
+  drawLabel(ctx, 'POS', 44, 100);
+  drawNumber(ctx, state.position, 108, 106, 36, PALETTE.hudWarn);
+  drawSmall(ctx, `/${state.fieldSize}`, 132, 104);
 
-  drawItemSlot(ctx, width);
-  drawMinimap(ctx, width, track, kart, rivals, camera);
-  drawSpeedo(ctx, width, height, kart);
-  drawBoost(ctx, height, kart, state);
+  drawHeldItem(ctx, width);
+  drawTrackMap(ctx, width, track, kart, rivals, camera);
+  drawSpeed(ctx, width, height, kart);
+  drawBoostMeter(ctx, height, kart);
 
-  if (state.message) drawMessage(ctx, width, height, state.message);
-  if (state.phase === 'title') drawTitle(ctx, width, height, state);
-  if (state.phase === 'finished') drawFinish(ctx, width, height, state);
+  if (state.message) drawCenterMessage(ctx, width, height, state.message);
+  if (state.phase === 'title') drawTitleCard(ctx, width, height);
+  if (state.phase === 'finished') drawResults(ctx, width, height, state);
 }
 
-function drawItemSlot(ctx, width) {
-  const x = width / 2 - 50;
-  panel(ctx, x, 18, 100, 100, 18);
+function drawHeldItem(ctx, width) {
+  const center = width / 2;
+  drawPanel(ctx, center - 50, 18, 100, 100, 18);
+
   ctx.save();
-  ctx.translate(width / 2, 64);
+  ctx.translate(center, 64);
   ctx.fillStyle = PALETTE.itemBox;
   ctx.beginPath();
   ctx.moveTo(0, -30);
@@ -42,6 +39,7 @@ function drawItemSlot(ctx, width) {
   ctx.lineTo(-9, 15);
   ctx.quadraticCurveTo(-21, -6, 0, -30);
   ctx.fill();
+
   ctx.fillStyle = PALETTE.itemGlyph;
   ctx.beginPath();
   ctx.moveTo(0, -17);
@@ -50,37 +48,40 @@ function drawItemSlot(ctx, width) {
   ctx.quadraticCurveTo(-11, -1, 0, -17);
   ctx.fill();
   ctx.restore();
+
   ctx.font = '800 13px "Helvetica Neue", Arial, sans-serif';
   ctx.fillStyle = '#cbd5e1';
   ctx.textAlign = 'center';
-  ctx.fillText('ITEM', width / 2, 108);
+  ctx.fillText('ITEM', center, 108);
 }
 
-function drawMinimap(ctx, width, track, kart, rivals, camera) {
-  const w = 186;
-  const h = 150;
-  const x = width - w - 24;
-  panel(ctx, x, 18, w, h, 16);
+function drawTrackMap(ctx, width, track, kart, rivals, camera) {
+  const mapWidth = 186;
+  const mapHeight = 150;
+  const left = width - mapWidth - 24;
+  const top = 18;
+  drawPanel(ctx, left, top, mapWidth, mapHeight, 16);
 
-  // fit the circuit into the panel
-  let minX = Infinity;
-  let maxX = -Infinity;
-  let minY = Infinity;
-  let maxY = -Infinity;
-  for (const p of track.line) {
-    minX = Math.min(minX, p[0]);
-    maxX = Math.max(maxX, p[0]);
-    minY = Math.min(minY, p[1]);
-    maxY = Math.max(maxY, p[1]);
-  }
-  const pad = 18;
-  const sx = (w - pad * 2) / (maxX - minX);
-  const sy = (h - pad * 2) / (maxY - minY);
-  const s = Math.min(sx, sy);
-  const ox = x + pad + ((w - pad * 2) - (maxX - minX) * s) / 2;
-  const oy = 18 + pad + ((h - pad * 2) - (maxY - minY) * s) / 2;
-  const mapX = (wx) => ox + (wx - minX) * s;
-  const mapY = (wy) => oy + (maxY - wy) * s;
+  const bounds = track.line.reduce(
+    (box, point) => ({
+      minX: Math.min(box.minX, point[0]),
+      maxX: Math.max(box.maxX, point[0]),
+      minY: Math.min(box.minY, point[1]),
+      maxY: Math.max(box.maxY, point[1]),
+    }),
+    { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity },
+  );
+  const inset = 18;
+  const innerWidth = mapWidth - inset * 2;
+  const innerHeight = mapHeight - inset * 2;
+  const scale = Math.min(
+    innerWidth / (bounds.maxX - bounds.minX),
+    innerHeight / (bounds.maxY - bounds.minY),
+  );
+  const offsetX = left + inset + (innerWidth - (bounds.maxX - bounds.minX) * scale) / 2;
+  const offsetY = top + inset + (innerHeight - (bounds.maxY - bounds.minY) * scale) / 2;
+  const toMapX = (x) => offsetX + (x - bounds.minX) * scale;
+  const toMapY = (y) => offsetY + (bounds.maxY - y) * scale;
 
   ctx.strokeStyle = '#9aa4b2';
   ctx.lineWidth = 8;
@@ -88,37 +89,39 @@ function drawMinimap(ctx, width, track, kart, rivals, camera) {
   ctx.lineCap = 'round';
   ctx.beginPath();
   for (let i = 0; i < track.line.length; i += 6) {
-    const p = track.line[i];
-    if (i === 0) ctx.moveTo(mapX(p[0]), mapY(p[1]));
-    else ctx.lineTo(mapX(p[0]), mapY(p[1]));
+    const point = track.line[i];
+    if (i === 0) ctx.moveTo(toMapX(point[0]), toMapY(point[1]));
+    else ctx.lineTo(toMapX(point[0]), toMapY(point[1]));
   }
   ctx.closePath();
   ctx.stroke();
 
-  for (const r of rivals) {
-    ctx.fillStyle = PALETTE.rival[r.index % PALETTE.rival.length];
+  for (const rival of rivals) {
+    ctx.fillStyle = PALETTE.rival[rival.index % PALETTE.rival.length];
     ctx.beginPath();
-    ctx.arc(mapX(r.x), mapY(r.y), 4, 0, Math.PI * 2);
+    ctx.arc(toMapX(rival.x), toMapY(rival.y), 4, 0, Math.PI * 2);
     ctx.fill();
   }
+
   ctx.fillStyle = PALETTE.kartRed;
   ctx.beginPath();
-  ctx.arc(mapX(kart.x), mapY(kart.y), 6, 0, Math.PI * 2);
+  ctx.arc(toMapX(kart.x), toMapY(kart.y), 6, 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = '#ffffff';
   ctx.lineWidth = 2;
   ctx.stroke();
 }
 
-function drawSpeedo(ctx, width, height, kart) {
-  const cx = width - 128;
-  const cy = height - 96;
-  const r = 92;
+function drawSpeed(ctx, width, height, kart) {
+  const centerX = width - 128;
+  const centerY = height - 96;
+  const radius = 92;
+
   ctx.save();
-  ctx.translate(cx, cy);
+  ctx.translate(centerX, centerY);
   ctx.fillStyle = 'rgba(10,12,18,0.66)';
   ctx.beginPath();
-  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.arc(0, 0, radius, 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = 'rgba(255,255,255,0.22)';
   ctx.lineWidth = 3;
@@ -127,19 +130,19 @@ function drawSpeedo(ctx, width, height, kart) {
   ctx.strokeStyle = 'rgba(255,255,255,0.16)';
   ctx.lineWidth = 12;
   ctx.beginPath();
-  ctx.arc(0, 0, r * 0.76, Math.PI * 0.78, Math.PI * 2.22);
+  ctx.arc(0, 0, radius * 0.76, Math.PI * 0.78, Math.PI * 2.22);
   ctx.stroke();
 
-  const top = kart.boost > 0 && kart.boosting ? TUNING.boostSpeed : TUNING.topSpeed;
-  const frac = Math.max(0, Math.min(1, kart.speed / top));
-  const grad = ctx.createLinearGradient(-r, 0, r, 0);
-  grad.addColorStop(0, '#06d6a0');
-  grad.addColorStop(0.6, PALETTE.boostLow);
-  grad.addColorStop(1, PALETTE.boostHigh);
-  ctx.strokeStyle = grad;
+  const speedLimit = kart.boost > 0 && kart.boosting ? TUNING.boostSpeed : TUNING.topSpeed;
+  const fraction = Math.max(0, Math.min(1, kart.speed / speedLimit));
+  const speedColor = ctx.createLinearGradient(-radius, 0, radius, 0);
+  speedColor.addColorStop(0, '#06d6a0');
+  speedColor.addColorStop(0.6, PALETTE.boostLow);
+  speedColor.addColorStop(1, PALETTE.boostHigh);
+  ctx.strokeStyle = speedColor;
   ctx.lineWidth = 12;
   ctx.beginPath();
-  ctx.arc(0, 0, r * 0.76, Math.PI * 0.78, Math.PI * (0.78 + 1.44 * frac));
+  ctx.arc(0, 0, radius * 0.76, Math.PI * 0.78, Math.PI * (0.78 + 1.44 * fraction));
   ctx.stroke();
 
   ctx.textAlign = 'center';
@@ -153,10 +156,10 @@ function drawSpeedo(ctx, width, height, kart) {
   ctx.restore();
 }
 
-function drawBoost(ctx, height, kart, state) {
-  const x = 24;
-  const y = height - 116;
-  panel(ctx, x, y, 404, 92, 16);
+function drawBoostMeter(ctx, height, kart) {
+  const left = 24;
+  const top = height - 116;
+  drawPanel(ctx, left, top, 404, 92, 16);
 
   if (kart.drifting) {
     ctx.font = '900 24px "Helvetica Neue", Arial, sans-serif';
@@ -164,42 +167,44 @@ function drawBoost(ctx, height, kart, state) {
     ctx.lineJoin = 'round';
     ctx.strokeStyle = 'rgba(0,0,0,0.75)';
     ctx.lineWidth = 5;
-    ctx.strokeText('DRIFT!', x + 20, y - 8);
+    ctx.strokeText('DRIFT!', left + 20, top - 8);
     ctx.fillStyle = PALETTE.hudWarn;
-    ctx.fillText('DRIFT!', x + 20, y - 8);
+    ctx.fillText('DRIFT!', left + 20, top - 8);
   }
 
   ctx.font = '800 17px "Helvetica Neue", Arial, sans-serif';
   ctx.fillStyle = PALETTE.hudLabel;
   ctx.textAlign = 'left';
-  ctx.fillText('BOOST', x + 20, y + 34);
+  ctx.fillText('BOOST', left + 20, top + 34);
 
-  const bx = x + 20;
-  const by = y + 46;
-  const bw = 362;
-  const bh = 28;
+  const barX = left + 20;
+  const barY = top + 46;
+  const barWidth = 362;
+  const barHeight = 28;
   ctx.fillStyle = 'rgba(255,255,255,0.14)';
-  roundRect(ctx, bx, by, bw, bh, 8);
+  roundedBox(ctx, barX, barY, barWidth, barHeight, 8);
   ctx.fill();
-  const grad = ctx.createLinearGradient(bx, 0, bx + bw, 0);
-  grad.addColorStop(0, PALETTE.boostLow);
-  grad.addColorStop(0.7, PALETTE.boostMid);
-  grad.addColorStop(1, PALETTE.boostHigh);
-  ctx.fillStyle = grad;
-  roundRect(ctx, bx, by, Math.max(0, bw * kart.boost), bh, 8);
+
+  const fillColor = ctx.createLinearGradient(barX, 0, barX + barWidth, 0);
+  fillColor.addColorStop(0, PALETTE.boostLow);
+  fillColor.addColorStop(0.7, PALETTE.boostMid);
+  fillColor.addColorStop(1, PALETTE.boostHigh);
+  ctx.fillStyle = fillColor;
+  roundedBox(ctx, barX, barY, Math.max(0, barWidth * kart.boost), barHeight, 8);
   ctx.fill();
+
   ctx.strokeStyle = 'rgba(10,12,18,0.55)';
   ctx.lineWidth = 3;
-  for (let i = 1; i < 10; i++) {
-    const sx = bx + (bw / 10) * i;
+  for (let mark = 1; mark < 10; mark++) {
+    const x = barX + (barWidth / 10) * mark;
     ctx.beginPath();
-    ctx.moveTo(sx, by + 2);
-    ctx.lineTo(sx, by + bh - 2);
+    ctx.moveTo(x, barY + 2);
+    ctx.lineTo(x, barY + barHeight - 2);
     ctx.stroke();
   }
 }
 
-function drawMessage(ctx, width, height, text) {
+function drawCenterMessage(ctx, width, height, text) {
   ctx.font = '900 40px "Helvetica Neue", Arial, sans-serif';
   ctx.textAlign = 'center';
   ctx.lineJoin = 'round';
@@ -210,7 +215,7 @@ function drawMessage(ctx, width, height, text) {
   ctx.fillText(text, width / 2, height * 0.3);
 }
 
-function drawTitle(ctx, width, height, state) {
+function drawTitleCard(ctx, width, height) {
   ctx.fillStyle = 'rgba(6,8,14,0.42)';
   ctx.fillRect(0, 0, width, height);
   ctx.textAlign = 'center';
@@ -220,16 +225,15 @@ function drawTitle(ctx, width, height, state) {
   ctx.strokeStyle = 'rgba(0,0,0,0.7)';
   ctx.lineWidth = 12;
   ctx.strokeText('SIDEWAYS', width / 2, height * 0.4);
-  const grad = ctx.createLinearGradient(0, height * 0.32, 0, height * 0.42);
-  grad.addColorStop(0, '#ffd166');
-  grad.addColorStop(1, PALETTE.kartRed);
-  ctx.fillStyle = grad;
+  const titleColor = ctx.createLinearGradient(0, height * 0.32, 0, height * 0.42);
+  titleColor.addColorStop(0, '#ffd166');
+  titleColor.addColorStop(1, PALETTE.kartRed);
+  ctx.fillStyle = titleColor;
   ctx.fillText('SIDEWAYS', width / 2, height * 0.4);
 
   ctx.font = '800 26px "Helvetica Neue", Arial, sans-serif';
   ctx.fillStyle = '#ffffff';
   ctx.fillText('One kart. Three laps. Drift to boost.', width / 2, height * 0.48);
-
   ctx.font = '700 20px "Helvetica Neue", Arial, sans-serif';
   ctx.fillStyle = '#cbd5e1';
   ctx.fillText('Arrows or WASD to drive  -  Space to spend the boost  -  Shift to slide', width / 2, height * 0.58);
@@ -238,7 +242,7 @@ function drawTitle(ctx, width, height, state) {
   ctx.fillText('Press any key to race', width / 2, height * 0.68);
 }
 
-function drawFinish(ctx, width, height, state) {
+function drawResults(ctx, width, height, state) {
   ctx.fillStyle = 'rgba(6,8,14,0.55)';
   ctx.fillRect(0, 0, width, height);
   ctx.textAlign = 'center';
@@ -250,25 +254,24 @@ function drawFinish(ctx, width, height, state) {
   ctx.fillText(`Place ${state.placing} of ${state.fieldSize}`, width / 2, height * 0.46);
   ctx.font = '800 24px "Helvetica Neue", Arial, sans-serif';
   ctx.fillStyle = '#ffffff';
-  const best = state.bestLap ? state.bestLap.toFixed(2) : '--';
-  ctx.fillText(`Total ${state.finishTime ? state.finishTime.toFixed(2) : '--'}s   Best lap ${best}s`, width / 2, height * 0.56);
+  const bestLap = state.bestLap ? state.bestLap.toFixed(2) : '--';
+  const finishTime = state.finishTime ? state.finishTime.toFixed(2) : '--';
+  ctx.fillText(`Total ${finishTime}s   Best lap ${bestLap}s`, width / 2, height * 0.56);
   ctx.fillStyle = '#cbd5e1';
   ctx.font = '700 20px "Helvetica Neue", Arial, sans-serif';
   ctx.fillText('Press R to race again', width / 2, height * 0.66);
 }
 
-// ---------- small helpers ----------
-
-function panel(ctx, x, y, w, h, r) {
-  ctx.fillStyle = PANEL;
-  roundRect(ctx, x, y, w, h, r);
+function drawPanel(ctx, x, y, width, height, radius) {
+  ctx.fillStyle = panelFill;
+  roundedBox(ctx, x, y, width, height, radius);
   ctx.fill();
-  ctx.strokeStyle = EDGE;
+  ctx.strokeStyle = panelOutline;
   ctx.lineWidth = 2;
   ctx.stroke();
 }
 
-function label(ctx, text, x, y) {
+function drawLabel(ctx, text, x, y) {
   ctx.font = '800 22px "Helvetica Neue", Arial, sans-serif';
   ctx.fillStyle = PALETTE.hudLabel;
   ctx.textAlign = 'left';
@@ -276,31 +279,31 @@ function label(ctx, text, x, y) {
   ctx.fillText(text, x, y);
 }
 
-function big(ctx, text, x, y, size, colour) {
+function drawNumber(ctx, text, x, y, size, color) {
   ctx.font = `900 ${size}px "Helvetica Neue", Arial, sans-serif`;
-  ctx.fillStyle = colour;
+  ctx.fillStyle = color;
   ctx.textAlign = 'left';
-  ctx.fillText(text, x, y);
+  ctx.fillText(String(text), x, y);
 }
 
-function small(ctx, text, x, y) {
+function drawSmall(ctx, text, x, y) {
   ctx.font = '800 22px "Helvetica Neue", Arial, sans-serif';
   ctx.fillStyle = '#cbd5e1';
   ctx.textAlign = 'left';
   ctx.fillText(text, x, y);
 }
 
-function roundRect(ctx, x, y, w, h, r) {
-  const rr = Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2);
+function roundedBox(ctx, x, y, width, height, radius) {
+  const corner = Math.min(radius, Math.abs(width) / 2, Math.abs(height) / 2);
   ctx.beginPath();
-  ctx.moveTo(x + rr, y);
-  ctx.lineTo(x + w - rr, y);
-  ctx.quadraticCurveTo(x + w, y, x + w, y + rr);
-  ctx.lineTo(x + w, y + h - rr);
-  ctx.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
-  ctx.lineTo(x + rr, y + h);
-  ctx.quadraticCurveTo(x, y + h, x, y + h - rr);
-  ctx.lineTo(x, y + rr);
-  ctx.quadraticCurveTo(x, y, x + rr, y);
+  ctx.moveTo(x + corner, y);
+  ctx.lineTo(x + width - corner, y);
+  ctx.quadraticCurveTo(x + width, y, x + width, y + corner);
+  ctx.lineTo(x + width, y + height - corner);
+  ctx.quadraticCurveTo(x + width, y + height, x + width - corner, y + height);
+  ctx.lineTo(x + corner, y + height);
+  ctx.quadraticCurveTo(x, y + height, x, y + height - corner);
+  ctx.lineTo(x, y + corner);
+  ctx.quadraticCurveTo(x, y, x + corner, y);
   ctx.closePath();
 }
