@@ -31,7 +31,7 @@ const items = [];
 for (const row of TRACK.itemBoxRows || []) {
   const laneCount = Array.isArray(row.lateral) ? row.lateral : [0];
   const progress = track.startProgress
-    + ((Number(row.point) || 0) / (TRACK.centreLine.length || 1)) * track.totalLength;
+    + ((Number(row.point) || 0) / ((TRACK.centreLine.length || 1) * 2)) * track.totalLength;
   for (let index = 0; index < laneCount.length; index += 1) {
     const position = track.toWorld(progress, laneCount[index]);
     items.push({

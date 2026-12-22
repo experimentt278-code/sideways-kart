@@ -152,13 +152,13 @@ function drawRoad(ctx, camera, track, width, height) {
     );
     const vergeLeft = project(
       camera, width, height,
-      frame.x + frame.nx * frame.halfWidth * 1.48,
-      frame.y + frame.ny * frame.halfWidth * 1.48,
+      frame.x + frame.nx * frame.halfWidth * 1.12,
+      frame.y + frame.ny * frame.halfWidth * 1.12,
     );
     const vergeRight = project(
       camera, width, height,
-      frame.x - frame.nx * frame.halfWidth * 1.48,
-      frame.y - frame.ny * frame.halfWidth * 1.48,
+      frame.x - frame.nx * frame.halfWidth * 1.12,
+      frame.y - frame.ny * frame.halfWidth * 1.12,
     );
     const centre = project(camera, width, height, frame.x, frame.y);
     segments.push({ distance, progress, frame, left, right, vergeLeft, vergeRight, centre });
@@ -247,7 +247,7 @@ function drawItemBox(ctx, camera, width, height, item, time) {
   const bob = Math.sin(time * 3.2 + finite(item.phase)) * 13 + 36;
   const p = project(camera, width, height, item.x, item.y, bob);
   if (p.depth < 30 || p.depth > VIEW_DISTANCE || p.scale < 0.08) return;
-  const size = clamp(p.scale * 46, 5, 76);
+  const size = clamp(p.scale * 94, 10, 112);
   const spin = Math.sin(time * 1.8 + finite(item.phase)) * 0.1;
 
   ctx.save();
@@ -325,25 +325,43 @@ function drawKart(ctx, camera, width, height, kart, options = {}) {
     ctx.fill();
   }
 
-  ctx.fillStyle = "#101317";
-  ctx.beginPath();
-  ctx.ellipse(-widthPx * 0.43, lengthPx * 0.25, widthPx * 0.2, lengthPx * 0.19, -0.16, 0, TAU);
-  ctx.ellipse(widthPx * 0.43, lengthPx * 0.25, widthPx * 0.2, lengthPx * 0.19, 0.16, 0, TAU);
-  ctx.fill();
-  ctx.fillStyle = "#4a4b4d";
-  ctx.fillRect(-widthPx * 0.62, lengthPx * 0.18, widthPx * 0.1, lengthPx * 0.15);
-  ctx.fillRect(widthPx * 0.52, lengthPx * 0.18, widthPx * 0.1, lengthPx * 0.15);
+  const wheelY = lengthPx * 0.23;
+  for (const side of [-1, 1]) {
+    const wheelX = side * widthPx * 0.43;
+    ctx.fillStyle = "#101317";
+    ctx.beginPath();
+    ctx.ellipse(wheelX, wheelY, widthPx * 0.19, lengthPx * 0.17, side * 0.08, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = "#d6d7ce";
+    ctx.beginPath();
+    ctx.ellipse(wheelX, wheelY, widthPx * 0.13, lengthPx * 0.125, side * 0.08, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = "#505960";
+    ctx.beginPath();
+    ctx.ellipse(wheelX, wheelY, widthPx * 0.085, lengthPx * 0.082, side * 0.08, 0, TAU);
+    ctx.fill();
+  }
+  ctx.fillStyle = "#333b42";
+  ctx.fillRect(-widthPx * 0.46, wheelY - lengthPx * 0.035, widthPx * 0.92, lengthPx * 0.07);
 
   ctx.fillStyle = color;
   ctx.beginPath();
-  ctx.moveTo(-widthPx * 0.34, lengthPx * 0.37);
-  ctx.lineTo(-widthPx * 0.46, lengthPx * 0.08);
-  ctx.lineTo(-widthPx * 0.38, -lengthPx * 0.22);
-  ctx.lineTo(-widthPx * 0.22, -lengthPx * 0.43);
-  ctx.lineTo(widthPx * 0.22, -lengthPx * 0.43);
-  ctx.lineTo(widthPx * 0.38, -lengthPx * 0.22);
-  ctx.lineTo(widthPx * 0.46, lengthPx * 0.08);
-  ctx.lineTo(widthPx * 0.34, lengthPx * 0.37);
+  ctx.moveTo(-widthPx * 0.29, lengthPx * 0.37);
+  ctx.lineTo(-widthPx * 0.32, lengthPx * 0.1);
+  ctx.lineTo(-widthPx * 0.28, -lengthPx * 0.22);
+  ctx.lineTo(-widthPx * 0.2, -lengthPx * 0.43);
+  ctx.lineTo(widthPx * 0.2, -lengthPx * 0.43);
+  ctx.lineTo(widthPx * 0.28, -lengthPx * 0.22);
+  ctx.lineTo(widthPx * 0.32, lengthPx * 0.1);
+  ctx.lineTo(widthPx * 0.29, lengthPx * 0.37);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = player ? "#ff8b38" : "#f2d66d";
+  ctx.beginPath();
+  ctx.moveTo(-widthPx * 0.23, lengthPx * 0.32);
+  ctx.lineTo(-widthPx * 0.24, lengthPx * 0.08);
+  ctx.lineTo(widthPx * 0.24, lengthPx * 0.08);
+  ctx.lineTo(widthPx * 0.23, lengthPx * 0.32);
   ctx.closePath();
   ctx.fill();
 
@@ -360,35 +378,54 @@ function drawKart(ctx, camera, width, height, kart, options = {}) {
   ctx.beginPath();
   ctx.ellipse(0, lengthPx * 0.01, widthPx * 0.22, lengthPx * 0.2, 0, 0, TAU);
   ctx.fill();
-  ctx.fillStyle = "#f4c18b";
+  ctx.fillStyle = "#ffd866";
   ctx.beginPath();
-  ctx.arc(0, -lengthPx * 0.045, widthPx * 0.105, 0, TAU);
+  const helmetY = -lengthPx * 0.07;
+  const helmetWidth = widthPx * 0.18;
+  const helmetHeight = lengthPx * 0.15;
+  ctx.ellipse(0, helmetY, helmetWidth, helmetHeight, 0, 0, TAU);
   ctx.fill();
-  ctx.fillStyle = "#252b32";
+  ctx.save();
   ctx.beginPath();
-  ctx.arc(0, -lengthPx * 0.09, widthPx * 0.12, Math.PI, TAU);
-  ctx.fill();
+  ctx.ellipse(0, helmetY, helmetWidth, helmetHeight, 0, 0, TAU);
+  ctx.clip();
+  ctx.fillStyle = "#202c38";
+  ctx.fillRect(-helmetWidth, helmetY - lengthPx * 0.025, helmetWidth * 2, lengthPx * 0.05);
+  ctx.restore();
 
-  if (player) {
-    const badge = widthPx * 0.19;
+  {
+    const badge = widthPx * 0.2;
     ctx.fillStyle = "#fff4d2";
     ctx.beginPath();
-    ctx.arc(0, lengthPx * 0.27, badge, 0, TAU);
+    ctx.arc(0, lengthPx * 0.22, badge, 0, TAU);
     ctx.fill();
-    ctx.fillStyle = "#dc4524";
-    ctx.beginPath();
-    ctx.arc(0, lengthPx * 0.27, badge * 0.77, 0, TAU);
-    ctx.fill();
-    ctx.fillStyle = "#fff7e2";
-    ctx.font = `900 ${Math.max(7, badge * 1.1)}px system-ui, sans-serif`;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = Math.max(2, badge * 0.18);
+    ctx.stroke();
+    ctx.fillStyle = "#20242a";
+    ctx.font = `900 ${Math.max(7, badge * 1.15)}px system-ui, sans-serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(String(options.number || 7), 0, lengthPx * 0.27);
+    ctx.fillText(String(options.number || 7), 0, lengthPx * 0.22);
   }
 
+  ctx.strokeStyle = "#252b32";
+  ctx.lineWidth = Math.max(3, unit * 5);
+  ctx.lineCap = "round";
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(side * widthPx * 0.17, lengthPx * 0.3);
+    ctx.lineTo(side * widthPx * 0.17, lengthPx * 0.45);
+    ctx.stroke();
+  }
+  ctx.fillStyle = "#252b32";
+  ctx.fillRect(-widthPx * 0.43, lengthPx * 0.42, widthPx * 0.86, lengthPx * 0.095);
+  ctx.fillStyle = color;
+  ctx.fillRect(-widthPx * 0.39, lengthPx * 0.435, widthPx * 0.78, lengthPx * 0.055);
+
   ctx.fillStyle = "#fff1c4";
-  ctx.fillRect(-widthPx * 0.27, -lengthPx * 0.39, widthPx * 0.16, lengthPx * 0.045);
-  ctx.fillRect(widthPx * 0.11, -lengthPx * 0.39, widthPx * 0.16, lengthPx * 0.045);
+  ctx.fillRect(-widthPx * 0.16, -lengthPx * 0.39, widthPx * 0.12, lengthPx * 0.045);
+  ctx.fillRect(widthPx * 0.04, -lengthPx * 0.39, widthPx * 0.12, lengthPx * 0.045);
 
   if (drifting) {
     const puffSize = clamp(unit * 13, 3, 22);
@@ -447,7 +484,7 @@ function getItems(world, track, camera) {
   if (!track || !(track.totalLength > 0)) return [];
 
   const items = [];
-  for (let distance = 760; distance <= 2000; distance += 420) {
+  for (let distance = 460; distance <= 1720; distance += 420) {
     const progress = camera.progress + distance;
     const frame = track.frameAt(progress);
     for (const side of [-1, 0, 1]) {
@@ -487,7 +524,12 @@ function render(ctx, width, height, world = {}) {
   for (let i = 0; i < visibleRivals.length; i += 1) {
     const rival = visibleRivals[i].rival;
     const color = rival.color || ["#45d6cb", "#f0ca42", "#cf5be5", "#e7e8e4"][i % 4];
-    drawKart(ctx, camera, width, height, rival, { color, time });
+    const number = finite(rival.id, i) + 1;
+    drawKart(ctx, camera, width, height, rival, {
+      color,
+      number: number >= 7 ? number + 1 : number,
+      time,
+    });
   }
 
   const speed = Math.hypot(finite(kart.vx), finite(kart.vy));
