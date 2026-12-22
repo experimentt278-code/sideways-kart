@@ -1,13 +1,8 @@
-// SIDEWAYS - the race state: laps, position, time, boost and the message line.
-//
-// This module holds the numbers the HUD reads and the rules that change them. It knows nothing
-// about drawing or input; main.js owns the loop and calls in here.
-
 import { RACE, TUNING } from './config.js';
 
 export function createRaceState() {
   return {
-    phase: 'title', // title | countdown | racing | finished
+    phase: 'title',
     lap: 1,
     laps: RACE.laps,
     position: RACE.fieldSize,
@@ -30,7 +25,9 @@ export function createRaceState() {
 export function startRace(state) {
   state.phase = 'countdown';
   state.lap = 1;
+  state.laps = RACE.laps;
   state.position = RACE.fieldSize;
+  state.fieldSize = RACE.fieldSize;
   state.elapsed = 0;
   state.lapTime = 0;
   state.bestLap = null;
@@ -44,13 +41,12 @@ export function startRace(state) {
   say(state, 'Ready', RACE.countdownSeconds);
 }
 
-/** The countdown ticks down; at zero the race is live. Returns true on the frame it goes green. */
 export function tickCountdown(state, dt) {
   if (state.phase !== 'countdown') return false;
   state.countdown -= dt;
   if (state.countdown > 0) {
-    const whole = Math.ceil(state.countdown);
-    if (state.message !== String(whole)) say(state, String(whole), 1);
+    const remaining = String(Math.ceil(state.countdown));
+    if (state.message !== remaining) say(state, remaining, 1);
     return false;
   }
   state.phase = 'racing';
@@ -64,17 +60,21 @@ export function tickClock(state, dt) {
   state.lapTime += dt;
 }
 
-/** One lap done: bank the time, count the lap, and either race on or finish. Returns 'lap' | 'finish'. */
 export function completeLap(state) {
   if (state.phase !== 'racing') return null;
+
   state.lastLap = state.lapTime;
-  state.lapTimes.push(state.lapTime);
-  if (state.bestLap === null || state.lapTime < state.bestLap) state.bestLap = state.lapTime;
+  state.lapTimes.push(state.lastLap);
+  if (state.bestLap === null || state.lastLap < state.bestLap) {
+    state.bestLap = state.lastLap;
+  }
   state.lapTime = 0;
-  if (state.lap >= state.laps) {
+
+  if (state.lap === state.laps) {
     finishRace(state);
     return 'finish';
   }
+
   state.lap += 1;
   say(state, `Lap ${state.lap} of ${state.laps}`, RACE.lapMessageSeconds);
   return 'lap';
@@ -88,15 +88,13 @@ export function finishRace(state) {
 }
 
 export function setPosition(state, place) {
-  state.position = Math.max(1, Math.min(state.fieldSize, place));
+  state.position = Math.max(1, Math.min(state.fieldSize, Math.trunc(place)));
 }
 
-/** Where a place lands: the podium gets its own words, everything else gets the number. */
 export function placingLine(place, fieldSize) {
   if (place === 1) return 'First across the line';
   if (place === 2) return 'Second';
   if (place === 3) return 'Third';
-  if (place <= Math.ceil(fieldSize / 2)) return `Finished ${place} of ${fieldSize}`;
   return `Finished ${place} of ${fieldSize}`;
 }
 
@@ -106,14 +104,15 @@ export function say(state, text, seconds) {
 }
 
 export function tickMessage(state, dt) {
-  if (state.messageTimer > 0) {
-    state.messageTimer -= dt;
-    if (state.messageTimer <= 0 && state.phase === 'racing') state.message = '';
-  }
+  if (state.messageTimer <= 0) return;
+  state.messageTimer -= dt;
+  if (state.messageTimer <= 0 && state.phase === 'racing') state.message = '';
 }
 
 export function addBoost(state, dt, charging) {
-  if (charging) state.boost = Math.min(1, state.boost + TUNING.boostChargePerSecond * dt);
+  if (charging) {
+    state.boost = Math.min(1, Math.max(0, state.boost + TUNING.boostChargePerSecond * dt));
+  }
   return state.boost;
 }
 
@@ -125,7 +124,7 @@ export function spendBoost(state, dt) {
 
 export function formatTime(seconds) {
   if (seconds === null || seconds === undefined) return '--:--.--';
-  const m = Math.floor(seconds / 60);
-  const s = seconds - m * 60;
-  return `${m}:${s.toFixed(2).padStart(5, '0')}`;
+  const minutes = Math.floor(seconds / 60);
+  const remainder = seconds - minutes * 60;
+  return `${minutes}:${remainder.toFixed(2).padStart(5, '0')}`;
 }

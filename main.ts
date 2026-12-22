@@ -1,38 +1,29 @@
-// SIDEWAYS - hand-in program (Node 22, standard library only).
-//
-// The game is this repository's game/ folder: plain static files a desktop browser opens with no
-// network request. This program copies game/ and screenshots/ into the output directory and writes
-// dossier.json there with the vendored make.fun library, which is the summary the judge reads.
-//
-// Locally:   MAKEFUN_OUTPUT_DIR=out node main.ts
-// In the grader the output directory is /output.
-
 import { cpSync, existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier, DossierError } from './vendor/makefun-game.ts';
 import type { DossierCaps } from './vendor/makefun-game.ts';
 
-const repo = fileURLToPath(new URL('.', import.meta.url));
+const root = fileURLToPath(new URL('.', import.meta.url));
 const output = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+const game = join(root, 'game');
+const screenshots = join(root, 'screenshots');
 
-const gameDir = join(repo, 'game');
-const shotsDir = join(repo, 'screenshots');
-
-function die(why: string): never {
-  console.error(`main.ts: ${why}`);
+function stop(message: string): never {
+  console.error(`main.ts: ${message}`);
   process.exit(1);
 }
 
-if (!existsSync(gameDir) || !statSync(gameDir).isDirectory()) die(`no game/ directory beside main.ts (looked in ${gameDir})`);
-if (!existsSync(shotsDir) || !statSync(shotsDir).isDirectory()) die(`no screenshots/ directory beside main.ts (looked in ${shotsDir})`);
+for (const [name, path] of [['game/', game], ['screenshots/', screenshots]]) {
+  if (!existsSync(path) || !statSync(path).isDirectory()) {
+    stop(`required ${name} directory is missing (${path})`);
+  }
+}
 
 mkdirSync(output, { recursive: true });
-cpSync(gameDir, join(output, 'game'), { recursive: true });
-cpSync(shotsDir, join(output, 'screenshots'), { recursive: true });
+cpSync(game, join(output, 'game'), { recursive: true });
+cpSync(screenshots, join(output, 'screenshots'), { recursive: true });
 
-// The scorer's caps: the same numbers the starter hands buildDossier, so a local run refuses what the
-// grader would refuse instead of failing after the upload.
 const caps: DossierCaps = {
   text_max_bytes: 163840,
   screenshots: { max: 4, max_bytes: 262144 },
@@ -44,19 +35,22 @@ const caps: DossierCaps = {
 let dossier: Uint8Array;
 try {
   dossier = buildDossier(output, caps);
-} catch (err) {
-  if (err instanceof DossierError) die(`buildDossier refused this entry: ${err.message}`);
-  throw err;
-}
-writeFileSync(join(output, 'dossier.json'), dossier);
-
-const files = countFiles(join(output, 'game')) + countFiles(join(output, 'screenshots')) + 1;
-console.log(`main.ts: copied ${files} files to ${output} and wrote dossier.json, ${dossier.byteLength} bytes`);
-
-function countFiles(dir: string): number {
-  let n = 0;
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    n += entry.isDirectory() ? countFiles(join(dir, entry.name)) : 1;
+} catch (error) {
+  if (error instanceof DossierError) {
+    stop(`cannot build dossier: ${error.message}`);
   }
-  return n;
+  throw error;
+}
+
+writeFileSync(join(output, 'dossier.json'), dossier);
+const copied = countFiles(join(output, 'game')) + countFiles(join(output, 'screenshots'));
+console.log(`main.ts: copied ${copied} files; dossier.json is ${dossier.byteLength} bytes in ${output}`);
+
+function countFiles(directory: string): number {
+  let total = 0;
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    const path = join(directory, entry.name);
+    total += entry.isDirectory() ? countFiles(path) : 1;
+  }
+  return total;
 }
