@@ -1,8 +1,8 @@
-// SIDEWAYS - the loop that ties it together.
+// SIDEWAYS - the top-level race loop.
 //
-// One canvas, one race. main.js builds the world, steps it at a fixed 60 Hz, and draws the frame and
-// the HUD. It also answers `?shot=<name>` with a deterministic frame from shots.js, which is how the
-// screenshots are taken: same code, same numbers, every time.
+// The page owns one canvas and one race. This module assembles their shared state, advances it in
+// fixed 60 Hz steps, and paints the scene followed by its HUD. The shot query parameter selects a
+// repeatable setup from shots.js for screenshots.
 
 import { PALETTE, RACE, TRACK } from './config.js';
 import { createTrack } from './track.js';
@@ -15,53 +15,59 @@ import { createRaceState, startRace, tickCountdown, tickClock, completeLap, setP
 import { applyShot, shotNames } from './shots.js';
 
 const canvas = document.getElementById('game');
-const ctx = canvas.getContext('2d');
-const params = new URLSearchParams(window.location.search);
-const shot = params.get('shot');
-const seed = Number(params.get('seed') || 1);
+const context = canvas.getContext('2d');
+const query = new URLSearchParams(window.location.search);
+const shotName = query.get('shot');
+const seed = Number(query.get('seed') || 1);
 
-const world = buildWorld();
-const keyboard = createInput(window);
+const world = makeWorld();
+const controls = createInput(window);
 
-if (shot) {
-  runShot(shot);
+if (shotName) {
+  playShot(shotName);
 } else {
-  let last = performance.now();
-  let acc = 0;
-  const step = 1 / 60;
-  const frame = (now) => {
-    acc += Math.min(0.1, (now - last) / 1000);
-    last = now;
-    while (acc >= step) {
-      tick(world, keyboard.sample(), step);
-      keyboard.endFrame();
-      acc -= step;
+  let previousTime = performance.now();
+  let accumulated = 0;
+  const frameStep = 1 / 60;
+
+  function animate(now) {
+    accumulated += Math.min(0.1, (now - previousTime) / 1000);
+    previousTime = now;
+
+    while (accumulated >= frameStep) {
+      advance(world, controls.sample(), frameStep);
+      controls.endFrame();
+      accumulated -= frameStep;
     }
-    draw(world);
-    requestAnimationFrame(frame);
-  };
-  requestAnimationFrame(frame);
+
+    paint(world);
+    requestAnimationFrame(animate);
+  }
+
+  requestAnimationFrame(animate);
 }
 
-function buildWorld() {
-  const track = createTrack();
-  const state = createRaceState();
-  const kart = createKart(track, track.startProgress, 0);
-  const rivals = createRivals(track, RACE.fieldSize - 1);
-  const items = [];
+function makeWorld() {
+  const circuit = createTrack();
+  const race = createRaceState();
+  const player = createKart(circuit, circuit.startProgress, 0);
+  const opponents = createRivals(circuit, RACE.fieldSize - 1);
+  const pickups = [];
+
   for (const row of TRACK.itemBoxRows) {
-    const progress = (row / 16) * track.totalLength;
-    for (const offset of [-0.45, 0, 0.45]) {
-      const w = track.toWorld(progress, offset);
-      items.push({ x: w.x, y: w.y, lift: 26, alive: true });
+    const distance = (row / 16) * circuit.totalLength;
+    for (const lane of [-0.45, 0, 0.45]) {
+      const location = circuit.toWorld(distance, lane);
+      pickups.push({ x: location.x, y: location.y, lift: 26, alive: true });
     }
   }
+
   return {
-    track,
-    state,
-    kart,
-    rivals,
-    items,
+    track: circuit,
+    state: race,
+    kart: player,
+    rivals: opponents,
+    items: pickups,
     particles: [],
     camera: createCamera(),
     time: 0,
@@ -69,67 +75,67 @@ function buildWorld() {
   };
 }
 
-function tick(w, input, dt) {
-  const { state, kart, track, rivals } = w;
-  w.time += dt;
+function advance(worldState, input, dt) {
+  const { state, kart, track, rivals } = worldState;
+  worldState.time += dt;
 
   if (state.phase === 'title') {
     if (input.anyPressed) startRace(state);
-    updateCamera(w.camera, track, kart, dt);
+    updateCamera(worldState.camera, track, kart, dt);
     return;
   }
+
   if (state.phase === 'finished') {
     if (input.pressed && input.pressed.has('KeyR')) {
-      Object.assign(w, buildWorld());
+      Object.assign(worldState, makeWorld());
     }
     tickMessage(state, dt);
     return;
   }
 
-  if (tickCountdown(state, dt)) {
-    say(state, 'Go!', 1);
-  }
+  if (tickCountdown(state, dt)) say(state, 'Go!', 1);
 
   if (state.phase === 'racing') {
-    w.onLapComplete = false;
-    updateKart(kart, input, track, dt, w);
+    worldState.onLapComplete = false;
+    updateKart(kart, input, track, dt, worldState);
     tickClock(state, dt);
-    if (w.onLapComplete) {
-      const result = completeLap(state);
-      if (result === 'finish') {
-        say(state, '', 0);
-      }
+
+    if (worldState.onLapComplete) {
+      const outcome = completeLap(state);
+      if (outcome === 'finish') say(state, '', 0);
     }
-    spawnSmoke(w, dt);
-    const place = updateRivals(rivals, track, dt, raceDistance(kart, track), w.time);
+
+    emitTyreSmoke(worldState, dt);
+    const place = updateRivals(rivals, track, dt, raceDistance(kart, track), worldState.time);
     setPosition(state, place);
-    if (kart.boost > 0 && input.boostHeld) kart.boosting = true;
-    else kart.boosting = false;
+    kart.boosting = kart.boost > 0 && input.boostHeld;
   }
 
   tickMessage(state, dt);
-  updateParticles(w, dt);
-  updateCamera(w.camera, track, kart, dt);
+  moveParticles(worldState, dt);
+  updateCamera(worldState.camera, track, kart, dt);
 }
 
-function spawnSmoke(w, dt) {
-  const { kart, particles } = w;
+function emitTyreSmoke(worldState, dt) {
+  const { kart, particles } = worldState;
   if (!kart.drifting) return;
-  const rate = 22 * Math.min(1, kart.slip / 200);
-  const count = Math.random() < rate * dt ? 1 : 0;
-  const sin = Math.sin(kart.heading);
-  const cos = Math.cos(kart.heading);
-  for (let i = 0; i < Math.max(count, 1); i++) {
+
+  const chance = 22 * Math.min(1, kart.slip / 200);
+  const requested = Math.random() < chance * dt ? 1 : 0;
+  const sinHeading = Math.sin(kart.heading);
+  const cosHeading = Math.cos(kart.heading);
+
+  for (let puff = 0; puff < Math.max(requested, 1); puff++) {
     for (const side of [-1, 1]) {
       if (Math.random() > 0.55) continue;
-      const back = 14;
-      const out = side * 17;
-      // each puff leaves its own tyre and spreads outward, so the two arcs read as two arcs
+
+      const rearOffset = 14;
+      const tyreOffset = side * 17;
       particles.push({
-        x: kart.x - cos * back - sin * out,
-        y: kart.y - sin * back + cos * out,
-        vx: -cos * 26 + sin * side * 34 + (Math.random() - 0.5) * 18,
-        vy: -sin * 26 - cos * side * 34 + (Math.random() - 0.5) * 18,
+        x: kart.x - cosHeading * rearOffset - sinHeading * tyreOffset,
+        y: kart.y - sinHeading * rearOffset + cosHeading * tyreOffset,
+        vx: -cosHeading * 26 + sinHeading * side * 34 + (Math.random() - 0.5) * 18,
+        vy: -sinHeading * 26 - cosHeading * side * 34 + (Math.random() - 0.5) * 18,
         radius: 7 + Math.random() * 5,
         life: 0.75,
         maxLife: 0.75,
@@ -137,34 +143,33 @@ function spawnSmoke(w, dt) {
       });
     }
   }
+
   if (particles.length > 220) particles.splice(0, particles.length - 220);
 }
 
-function updateParticles(w, dt) {
-  for (let i = w.particles.length - 1; i >= 0; i--) {
-    const p = w.particles[i];
-    p.life -= dt;
-    p.x += p.vx * dt;
-    p.y += p.vy * dt;
-    p.radius += p.grow * dt;
-    if (p.life <= 0) w.particles.splice(i, 1);
+function moveParticles(worldState, dt) {
+  for (let index = worldState.particles.length - 1; index >= 0; index--) {
+    const particle = worldState.particles[index];
+    particle.life -= dt;
+    particle.x += particle.vx * dt;
+    particle.y += particle.vy * dt;
+    particle.radius += particle.grow * dt;
+    if (particle.life <= 0) worldState.particles.splice(index, 1);
   }
 }
 
-function draw(w) {
-  const width = canvas.width;
-  const height = canvas.height;
-  render(ctx, width, height, w);
-  renderHud(ctx, width, height, w);
+function paint(worldState) {
+  const { width, height } = canvas;
+  render(context, width, height, worldState);
+  renderHud(context, width, height, worldState);
 }
 
-// ---------- deterministic frames for the screenshots ----------
-
-function runShot(name) {
+// Fixed shot presets let screenshots use known race conditions.
+function playShot(name) {
   if (!shotNames().includes(name)) {
     console.warn(`unknown shot "${name}", using drift`);
     name = 'drift';
   }
-  applyShot(world, name, seed, { tick, draw });
-  draw(world);
+  applyShot(world, name, seed, { tick: advance, draw: paint });
+  paint(world);
 }
